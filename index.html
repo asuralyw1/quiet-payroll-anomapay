@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quiet Payroll — what your salary payments reveal on BNB Chain</title>
+<style>body{font-family:system-ui,sans-serif;max-width:880px;margin:2rem auto;padding:0 1rem;line-height:1.55;color:#17202a}
+.card{border:1px solid #d5dbdb;border-radius:12px;padding:1rem 1.25rem;margin:1rem 0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem}@media(max-width:640px){.grid{grid-template-columns:1fr}}
+.bad{border-color:#e74c3c}.good{border-color:#27ae60}code{background:#f2f3f4;padding:.1rem .3rem;border-radius:4px}
+button{padding:.6rem 1.2rem;border:0;border-radius:8px;background:#17202a;color:#fff;cursor:pointer}
+input{padding:.4rem;width:7rem}table{width:100%;border-collapse:collapse}td,th{padding:.35rem;border-bottom:1px solid #eee;text-align:left}
+small{color:#616a6b}</style></head><body>
+<h1>Quiet Payroll</h1>
+<p>Paying a team in stablecoins on BNB Chain is fast and cheap — and, by default,
+<strong>public</strong>. Anyone can read who got paid, how much, and when, forever.
+Quiet Payroll shows the leak with your own numbers, then shows the same payroll
+settled through <a href="https://anomapay.app">AnomaPay</a> shielded transfers,
+where the public chain sees that a payment happened but not who received it or
+the amount. Each employee still gets a private receipt they can selectively
+disclose (for taxes or a landlord) without exposing the whole payroll.</p>
+
+<div class="card"><h2>1. Your payroll (demo data, stays in your browser)</h2>
+<table id="rows"><tr><th>Employee</th><th>Monthly pay (USDT)</th></tr></table>
+<p><button id="add">+ Add employee</button> <button id="run">Show what the chain reveals</button></p></div>
+
+<div class="grid">
+<div class="card bad"><h2>2a. Plain BNB Chain transfers</h2><div id="public">—</div></div>
+<div class="card good"><h2>2b. Shielded via AnomaPay</h2><div id="shielded">—</div></div>
+</div>
+
+<div class="card"><h2>3. Selective-disclosure receipt</h2>
+<p>An employee can prove <em>their own</em> payment to a third party with a
+hash commitment — no other salaries leak:</p><div id="receipt">—</div>
+<p><small>Honest scope: this page is an educational, non-custodial demo. It does
+not move funds and does not integrate the AnomaPay SDK yet (that needs
+Heliax-issued backend/indexer credentials); the shielded column describes
+AnomaPay's published guarantees, including that shielding/unshielding edges
+remain visible at the forwarder. Built with LLM assistance for the BNB Privacy
+Hackathon AnomaPay track ("Onchain Privacy Made Easy"), which welcomes
+technical, LLM-assisted and non-code entries. No earnings claims, not
+financial advice, not an audit of AnomaPay.</small></p></div>
+
+<script>
+const rows=document.getElementById('rows');
+const seed=[['Alice (design)',4200],['Bob (backend)',6500],['Chen (ops)',3800],['Dana (marketing)',5100]];
+function addRow(n='',v=''){const tr=document.createElement('tr');
+ tr.innerHTML=`<td><input class="n" value="${n}"></td><td><input class="v" type="number" value="${v}"></td>`;rows.appendChild(tr);}
+seed.forEach(s=>addRow(...s));
+const esc=t=>t.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+document.getElementById('add').onclick=()=>addRow();
+async function sha(s){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));
+ return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');}
+document.getElementById('run').onclick=async()=>{
+ const people=[...rows.querySelectorAll('tr')].slice(1).map(tr=>({
+   n:tr.querySelector('.n').value||'Employee',v:+tr.querySelector('.v').value||0})).filter(p=>p.v>0);
+ if(!people.length){document.getElementById('public').textContent='Add at least one employee with pay above 0.';document.getElementById('shielded').textContent='—';document.getElementById('receipt').textContent='—';return;}
+ const total=people.reduce((a,p)=>a+p.v,0);
+ document.getElementById('public').innerHTML=
+  `<p>Anyone with a block explorer learns:</p><ul>
+   <li>Exact salary of every employee: ${people.map(p=>`${esc(p.n)} = ${p.v.toLocaleString()} USDT`).join('; ')}</li>
+   <li>Total monthly payroll: <strong>${total.toLocaleString()} USDT</strong> (your burn rate)</li>
+   <li>Highest-paid employee and the full pay ranking — negotiation leverage for competitors</li>
+   <li>Payday timing and each employee's wallet, linkable to all their other activity</li></ul>`;
+ document.getElementById('shielded').innerHTML=
+  `<p>The public chain sees only shielded transfers. Hidden: recipient and amount
+   for each of the ${people.length} payments, the ${total.toLocaleString()} USDT total,
+   and the ranking. Visible at the edges: the company's shielding deposit and any
+   employee's unshielding withdrawal (AnomaPay's documented limit).</p>
+   <p>Employees receive to their private Pay Address; the company keeps its own
+   books off-chain as today.</p>`;
+ const p=people[0], salt=[...crypto.getRandomValues(new Uint8Array(8))].map(x=>x.toString(16).padStart(2,'0')).join('');
+ const h=await sha(`${p.n}|${p.v}|USDT|${salt}`);
+ document.getElementById('receipt').innerHTML=
+  `<p>${esc(p.n)}'s receipt commitment: <code>${h.slice(0,32)}…</code><br>
+   <small>Reveal (name, amount, salt <code>${salt}</code>) only to whoever must verify;
+   the hash alone reveals nothing about anyone else's pay.</small></p>`;};
+</script></body></html>
